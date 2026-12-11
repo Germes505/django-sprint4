@@ -7,9 +7,31 @@ from core.models import PublishedAndCreatedAt
 User = get_user_model()
 
 
-# Надо исправить:
-# В теории рассказывают про абстрактные модели, так что студенты знают,
-# что это и мы требуем от них реализацию.
+# Модель комментария.
+class Comment(PublishedAndCreatedAt):
+    post = models.ForeignKey(
+        'Post',
+        on_delete=models.CASCADE,
+        verbose_name='Пост',
+        related_name='comments'
+    )
+    author = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        verbose_name='Автор комментария',
+        related_name='comments'
+    )
+    text = models.TextField('Текст комментария')
+
+    class Meta(PublishedAndCreatedAt.Meta):
+        verbose_name = 'комментарий'
+        verbose_name_plural = 'Комментарии'
+        ordering = ('created_at', )
+
+    def __str__(self) -> str:
+        return self.text[:STR_LENGTH]
+
+
 class Category(PublishedAndCreatedAt):
     # Надо исправить:
     # Все магические числа выносим в константы (не файл settings.py).
@@ -90,6 +112,11 @@ class Post(PublishedAndCreatedAt):
         Category, null=True,
         on_delete=models.SET_NULL,
         verbose_name='Категория'
+    )
+    image = models.ImageField(
+        'Изображение',
+        upload_to='blog_images',
+        blank=True,
     )
 
     # Надо исправить:
