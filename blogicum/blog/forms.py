@@ -9,7 +9,11 @@ User = get_user_model()
 class PostForm(forms.ModelForm):
     class Meta:
         model = Post
-        fields = ('title', 'text', 'pub_date', 'category', 'location', 'image')
+        # Автор проставляется автоматически в контроллере, поэтому
+        # исключаем только его. Все остальные поля (включая is_published
+        # и pub_date) доступны автору; created_at — нередактируемое поле
+        # модели, поэтому в форму не попадёт.
+        exclude = ('author',)
         widgets = {
             'pub_date': forms.DateTimeInput(
                 attrs={'type': 'datetime-local'},

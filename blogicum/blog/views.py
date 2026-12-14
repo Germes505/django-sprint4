@@ -26,15 +26,26 @@ def get_posts_for_list(posts):
     )
 
 
+def get_posts_with_comment_count(posts):
+    """Дополняет набор постов количеством комментариев и сортирует его.
+
+    После annotate() сортировка из Meta.ordering больше не применяется
+    автоматически, поэтому задаём её явно, беря значение из модели.
+    """
+    return posts.annotate(
+        comment_count=Count('comments')
+    ).order_by(*Post._meta.ordering)
+
+
 def _paginate(request, post_list):
     paginator = Paginator(post_list, POSTS_BY_PAGE)
     return paginator.get_page(request.GET.get('page'))
 
 
 def index(request):
-    post_list = get_posts_for_list(Post.objects).annotate(
-        comment_count=Count('comments')
-    ).order_by('-pub_date')
+    post_list = get_posts_with_comment_count(
+        get_posts_for_list(Post.objects)
+    )
     page_obj = _paginate(request, post_list)
     return render(request, 'blog/index.html', {'page_obj': page_obj})
 
@@ -52,7 +63,7 @@ def post_detail(request, post_id):
         and post.category.is_published
     ) and (not request.user.is_authenticated or post.author != request.user):
         raise Http404('Пост не найден.')
-    comments = Comment.objects.filter(post=post)
+    comments = post.comments.all()
     form = CommentForm()
     return render(request, 'blog/detail.html', {
         'post': post,
@@ -65,9 +76,9 @@ def category_posts(request, category_slug):
     category = get_object_or_404(
         Category, slug=category_slug, is_published=True
     )
-    post_list = get_posts_for_list(category.posts).annotate(
-        comment_count=Count('comments')
-    ).order_by('-pub_date')
+    post_list = get_posts_with_comment_count(
+        get_posts_for_list(category.posts)
+    )
     page_obj = _paginate(request, post_list)
     return render(request, 'blog/category.html', {
         'category': category,
@@ -77,11 +88,11 @@ def category_posts(request, category_slug):
 
 def profile(request, username):
     profile_user = get_object_or_404(User, username=username)
-    post_list = profile_user.posts.select_related(
-        'author', 'category', 'location'
-    ).annotate(
-        comment_count=Count('comments')
-    ).order_by('-pub_date')
+    post_list = get_posts_with_comment_count(
+        profile_user.posts.select_related(
+            'author', 'category', 'location'
+        )
+    )
     page_obj = _paginate(request, post_list)
     return render(request, 'blog/profile.html', {
         'profile': profile_user,
