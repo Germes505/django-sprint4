@@ -3,7 +3,6 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.core.paginator import Paginator
 from django.db.models import Count
-from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -56,13 +55,13 @@ def post_detail(request, post_id):
         id=post_id,
     )
     # Отложенный, снятый с публикации или принадлежащий снятой категории
-    # пост доступен только автору.
-    if not (
-        post.is_published
-        and post.pub_date <= timezone.now()
-        and post.category.is_published
-    ) and (not request.user.is_authenticated or post.author != request.user):
-        raise Http404('Пост не найден.')
+    # пост доступен только автору: для не-автора повторно извлекаем пост
+    # уже из набора опубликованных, что даёт 404, если пост недоступен.
+    if post.author != request.user:
+        post = get_object_or_404(
+            get_posts_for_list(Post.objects),
+            id=post_id,
+        )
     comments = post.comments.all()
     form = CommentForm()
     return render(request, 'blog/detail.html', {
